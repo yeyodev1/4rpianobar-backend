@@ -5,20 +5,20 @@ export interface ITransaction extends Document {
   email: string;
   amount: number;
   description?: string;
-  
-  // Datos clave de Nuvei para auditoría y reembolsos
-  nuvei_transaction_id: string; // El ID "tx_..." o "DF-..."
-  authorization_code?: string; // Código de autorización bancaria
-  status?: string;             // success, pending, failure
-  status_detail?: number;      // 3 = Aprobada
+  currency: string;
+  gateway: "nuvei" | "paymentez";
+
+  // Generic gateway fields
+  gateway_transaction_id: string;
+  authorization_code?: string;
+  status: string;             // success, pending, failure
+  status_detail?: number;
   payment_date: Date;
-  
+
   // Guardamos el token enmascarado por seguridad
   card_token?: string;
 
-  // Added for requirements
   name?: string;
-  currency?: string;
   refunds?: Array<{
     amount: number;
     status: string;
@@ -33,20 +33,20 @@ const TransactionSchema = new Schema<ITransaction>(
     email: { type: String, required: true },
     amount: { type: Number, required: true },
     description: String,
-    
-    // Datos clave de Nuvei para auditoría y reembolsos
-    nuvei_transaction_id: { type: String, required: true }, 
-    authorization_code: String, 
-    status: String,             
-    status_detail: Number,      
+    currency: { type: String, default: "USD" },
+    gateway: { type: String, enum: ["nuvei", "paymentez"], required: true },
+
+    // Generic gateway fields
+    gateway_transaction_id: { type: String, required: true },
+    authorization_code: String,
+    status: { type: String, required: true },
+    status_detail: Number,
     payment_date: { type: Date, default: Date.now },
-    
+
     // Guardamos el token enmascarado por seguridad
     card_token: String,
 
-    // Added
     name: { type: String },
-    currency: { type: String, default: "USD" },
     refunds: [
       {
         amount: Number,
