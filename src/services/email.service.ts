@@ -8,6 +8,7 @@ import { Resend } from "resend";
 // I'll stick to what I know: generateEmailOfPaymentConfirmation.
 import { generateEmailOfPaymentConfirmation } from "../emails/generateEmailOfPaymentConfirmation";
 import { generateEmailOfVerificationCode } from "../emails/generateEmailOfVerificationCode";
+import { generateEmailOfRefundConfirmation } from "../emails/generateEmailOfRefundConfirmation";
 
 export class EmailService {
   private resend: Resend;
@@ -48,7 +49,7 @@ export class EmailService {
       const { error } = await this.resend.emails.send({
         to,
         from,
-        subject: "Payment Confirmation - 4rpianobar",
+        subject: "Confirmación de Pago - 4R Pianobar",
         html,
       });
       if (error) {
@@ -61,7 +62,7 @@ export class EmailService {
     }
   }
 
-  async sendVerificationCode(to: string, name: string, code: string, expirationTime: string = "5 minutes"): Promise<void> {
+  async sendVerificationCode(to: string, name: string, code: string, expirationTime: string = "5 minutos"): Promise<void> {
     const html = generateEmailOfVerificationCode(name, code, expirationTime);
     const from = (process.env.RESEND_FROM_EMAIL?.trim() || "no-reply@4rpianobar.com");
 
@@ -69,7 +70,7 @@ export class EmailService {
       const { error } = await this.resend.emails.send({
         to,
         from,
-        subject: `Verification Code: ${code} - 4R Pianobar`,
+        subject: `Código de Verificación: ${code} - 4R Pianobar`,
         html,
       });
       if (error) {
@@ -78,6 +79,34 @@ export class EmailService {
       }
     } catch (e) {
       console.error("Verification email sending failed", e);
+      throw e;
+    }
+  }
+
+  async sendRefundConfirmation(
+    to: string,
+    name: string,
+    transactionId: string,
+    amount: number,
+    currency: string
+  ): Promise<void> {
+    const date = new Date().toLocaleString();
+    const html = generateEmailOfRefundConfirmation(name, transactionId, amount, currency, date);
+    const from = (process.env.RESEND_FROM_EMAIL?.trim() || "no-reply@4rpianobar.com");
+
+    try {
+      const { error } = await this.resend.emails.send({
+        to,
+        from,
+        subject: "Confirmación de Reembolso - 4R Pianobar",
+        html,
+      });
+      if (error) {
+        console.error("Problem sending refund confirmation email:", error);
+        throw new Error(`Refund email failed: ${JSON.stringify(error)}`);
+      }
+    } catch (e) {
+      console.error("Refund email sending failed", e);
       throw e;
     }
   }
