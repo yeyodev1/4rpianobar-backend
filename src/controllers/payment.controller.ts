@@ -36,7 +36,7 @@ export async function requestPaymentVerification(req: Request, res: Response, ne
     });
 
     // Send Email
-    await emailService.sendVerificationCode(email, name || "User", code, "5 minutes");
+    await emailService.sendVerificationCode(email, name || "User", code, "5 minutos");
 
     res.status(HttpStatusCode.Ok).send({
       message: "Verification code sent successfully.",
@@ -188,7 +188,7 @@ export async function refundPaymentezPayment(req: Request, res: Response, next: 
 
     if (refundResponse.status === "success") {
       // Update transaction in database
-      await models.transactions.findOneAndUpdate(
+      const updatedTransaction = await models.transactions.findOneAndUpdate(
         { gateway_transaction_id: transactionId },
         {
           $push: {
@@ -199,8 +199,20 @@ export async function refundPaymentezPayment(req: Request, res: Response, next: 
               response: refundResponse
             }
           }
-        }
+        },
+        { new: true } // Get the updated document to access user info
       );
+
+      // Send refund email asynchronously if we have user info
+      if (updatedTransaction) {
+        emailService.sendRefundConfirmation(
+          updatedTransaction.email,
+          updatedTransaction.name || "User",
+          transactionId,
+          amount || updatedTransaction.amount, // If amount not provided in body, assume full refund of original amount
+          "USD"
+        ).catch(err => console.error("Error sending refund confirmation email:", err));
+      }
 
       res.status(HttpStatusCode.Ok).send({
         message: "Refund processed successfully.",
@@ -240,6 +252,30 @@ export async function listUserCards(req: Request, res: Response, next: NextFunct
       return;
     }
 
+    const { email, code } = req.query;
+
+    if (!email || !code) {
+      res.status(HttpStatusCode.BadRequest).send({
+        message: "Email and verification code are required to view saved cards.",
+      });
+      return;
+    }
+
+    const vCode = await models.verificationCodes.findOne({
+      email: email as string,
+      code: code as string,
+      purpose: "payment_verification",
+      used: false,
+      expiresAt: { $gt: new Date() },
+    });
+
+    if (!vCode) {
+      res.status(HttpStatusCode.BadRequest).send({
+        message: "Invalid or expired verification code.",
+      });
+      return;
+    }
+
     const cardsResponse = await paymentezService.listCards(userId);
 
     res.status(HttpStatusCode.Ok).send({
@@ -273,9 +309,36 @@ export async function deleteUserCard(req: Request, res: Response, next: NextFunc
       return;
     }
 
+    const { email, code } = req.query;
+
+    if (!email || !code) {
+      res.status(HttpStatusCode.BadRequest).send({
+        message: "Email and verification code are required to delete a card.",
+      });
+      return;
+    }
+
+    const vCode = await models.verificationCodes.findOne({
+      email: email as string,
+      code: code as string,
+      purpose: "payment_verification",
+      used: false,
+      expiresAt: { $gt: new Date() },
+    });
+
+    if (!vCode) {
+      res.status(HttpStatusCode.BadRequest).send({
+        message: "Invalid or expired verification code.",
+      });
+      return;
+    }
+
     const deleteResponse = await paymentezService.deleteCard(userId, token);
 
-    if (deleteResponse.status === "success" || deleteResponse.message === "Card deleted") {
+    if (
+      deleteResponse.status === "success" ||
+      deleteResponse.message?.toLowerCase() === "card deleted"
+    ) {
       res.status(HttpStatusCode.Ok).send({
         message: "Card deleted successfully.",
         gateway_response: deleteResponse
@@ -299,6 +362,59 @@ export async function deleteUserCard(req: Request, res: Response, next: NextFunc
       return;
     }
 
+    next(error);
+  }
+}
+
+export async function listUserTransactions(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { userId } = req.params;
+
+    if (!userId) {
+      res.status(HttpStatusCode.BadRequest).send({
+        message: "User ID is required.",
+      });
+      return;
+    }
+
+    const { email, code } = req.query;
+
+    if (!email || !code) {
+      res.status(HttpStatusCode.BadRequest).send({
+        message: "Email and verification code are required to view transaction history.",
+      });
+      return;
+    }
+
+    const vCode = await models.verificationCodes.findOne({
+      email: email as string,
+      code: code as string,
+      purpose: "payment_verification",
+      used: false,
+      expiresAt: { $gt: new Date() },
+    });
+
+    if (!vCode) {
+      res.status(HttpStatusCode.BadRequest).send({
+        message: "Invalid or expired verification code.",
+      });
+      return;
+    }
+
+    // Find all transactions for this user, sorted by newest first
+    const transactions = await models.transactions.find({
+      userId,
+      gateway: "paymentez"
+    }).sort({ createdAt: -1 });
+
+    res.status(HttpStatusCode.Ok).send({
+      message: "User transactions retrieved successfully.",
+      count: transactions.length,
+      transactions
+    });
+    return;
+  } catch (error: any) {
+    console.error("[PaymentController] Error listing user transactions:", error);
     next(error);
   }
 }
