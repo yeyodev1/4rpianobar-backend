@@ -1,5 +1,5 @@
 export function generateEmailOfVerificationCode(name: string, code: string, expirationTime: string): string {
-  return `
+    return `
     <!DOCTYPE html>
     <html>
     <head>
@@ -19,14 +19,14 @@ export function generateEmailOfVerificationCode(name: string, code: string, expi
                 <h1>4R Pianobar</h1>
             </div>
             <div class="content">
-                <p>Hello, <strong>${name}</strong>,</p>
-                <p>You have requested a payment transaction on our platform. To ensure the security of your account, please enter the following verification code:</p>
+                <p>Hola, <strong>${name}</strong>,</p>
+                <p>Has solicitado una transacción de pago en nuestra plataforma. Para garantizar la seguridad de tu cuenta, ingresa el siguiente código de verificación:</p>
                 <div class="code-box">${code}</div>
-                <p class="warning">This code is valid for ${expirationTime}.</p>
-                <p>If you did not request this code, please ignore this email or contact support if you suspect any unauthorized access.</p>
+                <p class="warning">Este código es válido por ${expirationTime}.</p>
+                <p>Si no solicitaste este código, ignora este correo o contacta a soporte si sospechas de algún acceso no autorizado.</p>
             </div>
             <div class="footer">
-                <p>&copy; 2026 4R Pianobar. All rights reserved.</p>
+                <p>&copy; 2026 4R Pianobar. Todos los derechos reservados.</p>
             </div>
         </div>
     </body>
