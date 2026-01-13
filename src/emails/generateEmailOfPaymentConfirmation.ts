@@ -23,34 +23,34 @@ export const generateEmailOfPaymentConfirmation = (
     <body>
       <div class="container">
         <div class="header">
-          <h1>Payment Confirmation</h1>
+          <h1>Confirmación de Pago</h1>
         </div>
         <div class="content">
-          <p>Hello <strong>${userName}</strong>,</p>
-          <p>Your payment has been successfully processed. Here are the details of your transaction:</p>
+          <p>Hola <strong>${userName}</strong>,</p>
+          <p>Tu pago ha sido procesado exitosamente. Aquí tienes los detalles de tu transacción:</p>
           
           <div class="detail-row">
-            <span class="label">Transaction ID:</span>
+            <span class="label">ID de Transacción:</span>
             <span>${transactionId}</span>
           </div>
           <div class="detail-row">
-            <span class="label">Authorization Code:</span>
+            <span class="label">Código de Autorización:</span>
             <span>${authorizationCode}</span>
           </div>
           <div class="detail-row">
-            <span class="label">Amount:</span>
+            <span class="label">Monto:</span>
             <span>${amount} ${currency}</span>
           </div>
           <div class="detail-row">
-            <span class="label">Date:</span>
+            <span class="label">Fecha:</span>
             <span>${date}</span>
           </div>
 
-          <p>Thank you for your purchase!</p>
+          <p>¡Gracias por tu compra!</p>
         </div>
         <div class="footer">
-          <p>&copy; ${new Date().getFullYear()} 4rpianobar. All rights reserved.</p>
-          <p><a href="https://4rpianobar.com/">Visit our website</a></p>
+          <p>&copy; ${new Date().getFullYear()} 4rpianobar. Todos los derechos reservados.</p>
+          <p><a href="https://4rpianobar.com/">Visita nuestro sitio web</a></p>
         </div>
       </div>
     </body>
