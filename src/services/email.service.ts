@@ -1,3 +1,4 @@
+import 'dotenv/config'
 import { Resend } from "resend";
 // We import these just in case, but they might not exist if I'm recreating.
 // I will comment them out if I can't find them, but the user showed they existed.
@@ -6,6 +7,7 @@ import { Resend } from "resend";
 // But LS said src/emails/ is empty (except for what I just added).
 // I'll stick to what I know: generateEmailOfPaymentConfirmation.
 import { generateEmailOfPaymentConfirmation } from "../emails/generateEmailOfPaymentConfirmation";
+import { generateEmailOfVerificationCode } from "../emails/generateEmailOfVerificationCode";
 
 export class EmailService {
   private resend: Resend;
@@ -23,11 +25,11 @@ export class EmailService {
 
   // Placeholder methods to match user's previous snippet if needed
   async sendTemporaryPassword(to: string, name: string, password: string): Promise<void> {
-      // ... implementation
+    // ... implementation
   }
 
   async sendPasswordRecovery(to: string, name: string, token: string): Promise<void> {
-      // ... implementation
+    // ... implementation
   }
 
   async sendPaymentConfirmation(
@@ -41,19 +43,42 @@ export class EmailService {
     const date = new Date().toLocaleString();
     const html = generateEmailOfPaymentConfirmation(name, transactionId, authorizationCode, amount, currency, date);
     const from = (process.env.RESEND_FROM_EMAIL?.trim() || "no-reply@4rpianobar.com");
-    
+
     try {
-        const { error } = await this.resend.emails.send({
+      const { error } = await this.resend.emails.send({
         to,
         from,
         subject: "Payment Confirmation - 4rpianobar",
         html,
-        });
-        if (error) {
-            console.error(`Problem sending payment confirmation email: ${error}`);
-        }
+      });
+      if (error) {
+        console.error("Problem sending payment confirmation email:", error);
+        throw new Error(`Email sending failed: ${JSON.stringify(error)}`);
+      }
     } catch (e) {
-        console.error("Email sending failed", e);
+      console.error("Email sending failed", e);
+      throw e;
+    }
+  }
+
+  async sendVerificationCode(to: string, name: string, code: string, expirationTime: string = "5 minutes"): Promise<void> {
+    const html = generateEmailOfVerificationCode(name, code, expirationTime);
+    const from = (process.env.RESEND_FROM_EMAIL?.trim() || "no-reply@4rpianobar.com");
+
+    try {
+      const { error } = await this.resend.emails.send({
+        to,
+        from,
+        subject: `Verification Code: ${code} - 4R Pianobar`,
+        html,
+      });
+      if (error) {
+        console.error("Problem sending verification email:", error);
+        throw new Error(`Verification email failed: ${JSON.stringify(error)}`);
+      }
+    } catch (e) {
+      console.error("Verification email sending failed", e);
+      throw e;
     }
   }
 }
