@@ -418,3 +418,251 @@ export async function listUserTransactions(req: Request, res: Response, next: Ne
     next(error);
   }
 }
+
+export async function verifyPaymentezOTP(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { userId, transactionId, email, code, otp } = req.body;
+
+    // Validate required fields
+    if (!userId || !transactionId || !email || !code || !otp) {
+      res.status(HttpStatusCode.BadRequest).send({
+        message: "Missing required fields: userId, transactionId, email, code, and otp are required.",
+      });
+      return;
+    }
+
+    // Verify security code
+    const vCode = await models.verificationCodes.findOne({
+      email,
+      code,
+      purpose: "payment_verification",
+      used: false,
+      expiresAt: { $gt: new Date() },
+    });
+
+    if (!vCode) {
+      res.status(HttpStatusCode.BadRequest).send({
+        message: "Invalid or expired verification code.",
+      });
+      return;
+    }
+
+    // Call Paymentez OTP verification
+    const verificationResponse = await paymentezService.verifyOTP(userId, transactionId, otp);
+
+    // Check if verification was successful
+    const isSuccess =
+      (verificationResponse.transaction?.status === "success" ||
+        verificationResponse.transaction?.status === "approved") &&
+      verificationResponse.transaction?.status_detail === 3;
+
+    if (isSuccess) {
+      // Update the pending transaction in database
+      const updatedTransaction = await models.transactions.findOneAndUpdate(
+        {
+          gateway_transaction_id: transactionId,
+          gateway: "paymentez"
+        },
+        {
+          status: "success",
+          status_detail: verificationResponse.transaction.status_detail,
+          authorization_code: verificationResponse.transaction.authorization_code,
+          payment_date: new Date(verificationResponse.transaction.payment_date || Date.now()),
+        },
+        { new: true }
+      );
+
+      if (!updatedTransaction) {
+        res.status(HttpStatusCode.NotFound).send({
+          message: "Transaction not found in database.",
+        });
+        return;
+      }
+
+      // Send payment confirmation email asynchronously
+      emailService.sendPaymentConfirmation(
+        updatedTransaction.email,
+        updatedTransaction.name || "User",
+        transactionId,
+        verificationResponse.transaction.authorization_code,
+        updatedTransaction.amount,
+        updatedTransaction.currency
+      ).catch(err => console.error("Error sending confirmation email after OTP verification:", err));
+
+      res.status(HttpStatusCode.Ok).send({
+        message: "OTP verified successfully.",
+        transaction: updatedTransaction,
+        gateway_response: verificationResponse
+      });
+      return;
+    } else {
+      res.status(HttpStatusCode.PaymentRequired).send({
+        message: "OTP verification failed.",
+        detail: verificationResponse.transaction?.message || verificationResponse.message || "Invalid OTP",
+        gateway_response: verificationResponse
+      });
+      return;
+    }
+  } catch (error: any) {
+    console.error("[PaymentController] Error verifying OTP:", error);
+
+    if (error.error) {
+      res.status(HttpStatusCode.InternalServerError).send({
+        message: "Paymentez API Error",
+        error: error.error
+      });
+      return;
+    }
+
+    next(error);
+  }
+}
+
+export async function initPaymentezReference(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { userId, email, amount, description, verificationCode, vat, taxableAmount, taxPercentage } = req.body;
+
+    // Validate required fields
+    if (!userId || !email || !amount || !description || !verificationCode) {
+      res.status(HttpStatusCode.BadRequest).send({
+        message: "Missing required fields: userId, email, amount, description, and verificationCode are required.",
+      });
+      return;
+    }
+
+    // Verify security code
+    const vCode = await models.verificationCodes.findOne({
+      email,
+      code: verificationCode,
+      purpose: "payment_verification",
+      used: false,
+      expiresAt: { $gt: new Date() },
+    });
+
+    if (!vCode) {
+      res.status(HttpStatusCode.BadRequest).send({
+        message: "Invalid or expired verification code.",
+      });
+      return;
+    }
+
+    // Generate unique dev_reference
+    const devReference = `order_${Date.now()}`;
+
+    // Initialize Paymentez Checkout reference
+    const referenceResponse = await paymentezService.initReference(
+      {
+        amount,
+        description,
+        dev_reference: devReference,
+        vat: vat !== undefined ? vat : 0,
+        taxable_amount: taxableAmount !== undefined ? taxableAmount : amount,
+        tax_percentage: taxPercentage !== undefined ? taxPercentage : 0
+      },
+      {
+        id: userId,
+        email: email,
+      }
+    );
+
+    // Return the reference to the frontend
+    res.status(HttpStatusCode.Ok).send({
+      reference: referenceResponse.reference,
+      message: "Reference created successfully.",
+    });
+    return;
+  } catch (error: any) {
+    console.error("[PaymentController] Error initializing reference:", error);
+
+    if (error.error) {
+      res.status(HttpStatusCode.InternalServerError).send({
+        message: "Paymentez API Error",
+        error: error.error
+      });
+      return;
+    }
+
+    next(error);
+  }
+}
+
+export async function savePaymentezTransaction(req: Request, res: Response, next: NextFunction) {
+  try {
+    let { userId, email, transaction, name } = req.body;
+
+    // Validate required fields
+    // NOTE: userId is no longer strictly required from frontend; we can resolve it.
+    if (!email || !transaction) {
+      res.status(HttpStatusCode.BadRequest).send({
+        message: "Missing required fields: email and transaction object are required.",
+      });
+      return;
+    }
+
+    // Resolve userId if not provided
+    if (!userId) {
+      // Try to find an existing userId for this email in previous transactions
+      const existingTransaction = await models.transactions.findOne({ email }).sort({ createdAt: -1 });
+      if (existingTransaction && existingTransaction.userId) {
+        userId = existingTransaction.userId;
+      } else {
+        // Generate a new guest ID
+        userId = `guest_${uuidv4()}`;
+      }
+    }
+
+    // Check if transaction already exists to avoid duplicates
+    const existingTransaction = await models.transactions.findOne({
+      gateway_transaction_id: transaction.id,
+      gateway: "paymentez"
+    });
+
+    if (existingTransaction) {
+      res.status(HttpStatusCode.Ok).send({
+        message: "Transaction already saved.",
+        transaction: existingTransaction
+      });
+      return;
+    }
+
+    // Create new transaction record
+    const newTransaction = await models.transactions.create({
+      userId,
+      email,
+      amount: transaction.amount,
+      description: transaction.product_description || transaction.description || "Paymentez Checkout Payment",
+      name: name || "",
+      currency: "USD",
+      gateway: "paymentez",
+      gateway_transaction_id: transaction.id,
+      authorization_code: transaction.authorization_code,
+      status: transaction.status,
+      status_detail: transaction.status_detail,
+      payment_date: transaction.payment_date ? new Date(transaction.payment_date) : new Date(),
+      // In checkout flow we might not have the card token directly in the first response, or it's optional
+      card_token: transaction.card?.token || undefined,
+    });
+
+    // Send confirmation email asynchronously
+    emailService.sendPaymentConfirmation(
+      email,
+      name || "User",
+      transaction.id,
+      transaction.authorization_code,
+      transaction.amount,
+      "USD"
+    ).catch(err => console.error("Error sending confirmation email after saving transaction:", err));
+
+    res.status(HttpStatusCode.Ok).send({
+      message: "Transaction saved successfully.",
+      transaction: newTransaction
+    });
+    return;
+
+  } catch (error: any) {
+    console.error("[PaymentController] Error saving transaction:", error);
+    next(error);
+  }
+}
+
+
