@@ -172,4 +172,76 @@ export class PaymentezService {
       throw error.response?.data || error;
     }
   }
+
+  /**
+   * Verifies OTP for a pending transaction (e.g., Diners Club cards).
+   */
+  async verifyOTP(userId: string, transactionId: string, otp: string) {
+    const url = `${this.baseUrl}/v2/transaction/verify`;
+    const authToken = this.generateAuthToken();
+
+    const payload = {
+      user: {
+        id: userId,
+      },
+      transaction: {
+        id: transactionId,
+      },
+      type: "BY_OTP",
+      value: otp,
+    };
+
+    try {
+      const response = await axios.post(url, payload, {
+        headers: {
+          "Content-Type": "application/json",
+          "Auth-Token": authToken,
+        },
+      });
+
+      return response.data;
+    } catch (error: any) {
+      console.error("[PaymentezService] Error in verifyOTP:", error.response?.data || error.message);
+      throw error.response?.data || error;
+    }
+  }
+
+  /**
+   * Initializes a payment reference for Paymentez Checkout.
+   * This reference is used by the frontend to open the Checkout modal.
+   */
+  async initReference(order: PaymentezOrder, user: PaymentezUser) {
+    const url = `${this.baseUrl}/v2/transaction/init_reference/`;
+    const authToken = this.generateAuthToken();
+
+    const payload = {
+      user: {
+        id: user.id,
+        email: user.email,
+      },
+      order: {
+        amount: order.amount,
+        description: order.description,
+        dev_reference: order.dev_reference,
+        vat: order.vat !== undefined ? order.vat : 0,
+        taxable_amount: order.taxable_amount,
+        tax_percentage: order.tax_percentage
+      },
+    };
+
+    try {
+      const response = await axios.post(url, payload, {
+        headers: {
+          "Content-Type": "application/json",
+          "Auth-Token": authToken,
+        },
+      });
+
+      return response.data;
+    } catch (error: any) {
+      console.error("[PaymentezService] Error in initReference:", error.response?.data || error.message);
+      throw error.response?.data || error;
+    }
+  }
 }
+
