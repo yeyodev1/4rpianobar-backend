@@ -8,7 +8,8 @@ import {
   listUserTransactions,
   verifyPaymentezOTP,
   initPaymentezReference,
-  savePaymentezTransaction
+  savePaymentezTransaction,
+  receivePaymentezWebhook
 } from "../controllers/payment.controller";
 
 const router = express.Router();
@@ -22,6 +23,7 @@ router.post("/paymentez/save-transaction", savePaymentezTransaction);
 router.get("/paymentez/cards/:userId", listUserCards);
 router.get("/paymentez/transactions/:userId", listUserTransactions);
 router.delete("/paymentez/cards/:userId/:token", deleteUserCard);
+router.post("/paymentez/webhook", receivePaymentezWebhook);
 
 export default router;
 

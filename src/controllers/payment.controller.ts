@@ -666,3 +666,57 @@ export async function savePaymentezTransaction(req: Request, res: Response, next
 }
 
 
+export async function receivePaymentezWebhook(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { transaction } = req.body;
+
+    console.log("[PaymentController] Webhook received:", JSON.stringify(req.body));
+
+    if (!transaction || !transaction.id) {
+      res.status(HttpStatusCode.BadRequest).send({ message: "Invalid payload" });
+      return;
+    }
+
+    // Find existing transaction to check previous status
+    const existingTransaction = await models.transactions.findOne({ gateway_transaction_id: transaction.id });
+
+    if (!existingTransaction) {
+      console.warn(`[PaymentController] Webhook: Transaction ${transaction.id} not found.`);
+      res.status(HttpStatusCode.Ok).send({ message: "Transaction not found, but received." });
+      return;
+    }
+
+    // Check if status changed to success from non-success
+    const wasSuccess = existingTransaction.status === "success" && existingTransaction.status_detail === 3;
+    const isNowSuccess = transaction.status === "success" && transaction.status_detail === 3;
+
+    // Update transaction
+    existingTransaction.status = transaction.status;
+    existingTransaction.status_detail = transaction.status_detail;
+    existingTransaction.authorization_code = transaction.authorization_code;
+    if (transaction.payment_date) {
+      existingTransaction.payment_date = new Date(transaction.payment_date);
+    }
+
+    await existingTransaction.save();
+
+    // Send email only if it becomes successful and wasn't before
+    if (isNowSuccess && !wasSuccess) {
+      emailService.sendPaymentConfirmation(
+        existingTransaction.email,
+        existingTransaction.name || "User",
+        transaction.id,
+        transaction.authorization_code,
+        existingTransaction.amount,
+        existingTransaction.currency
+      ).catch(err => console.error("Error sending confirmation email from webhook:", err));
+    }
+
+    res.status(HttpStatusCode.Ok).send({ message: "Webhook processed successfully" });
+    return;
+  } catch (error: any) {
+    console.error("[PaymentController] Error processing Paymentez webhook:", error);
+    next(error);
+  }
+}
+
