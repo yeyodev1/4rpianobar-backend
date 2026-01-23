@@ -19,6 +19,7 @@ export interface ITransaction extends Document {
   card_token?: string;
 
   name?: string;
+  cedula?: string;
   refunds?: Array<{
     amount: number;
     status: string;
@@ -47,6 +48,7 @@ const TransactionSchema = new Schema<ITransaction>(
     card_token: String,
 
     name: { type: String },
+    cedula: { type: String },
     refunds: [
       {
         amount: Number,
