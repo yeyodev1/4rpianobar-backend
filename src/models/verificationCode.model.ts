@@ -2,6 +2,8 @@ import { Schema, model, Document } from "mongoose";
 
 export interface IVerificationCode extends Document {
   email: string;
+  name?: string;
+  cedula?: string;
   code: string;
   expiresAt: Date;
   used: boolean;
@@ -11,6 +13,8 @@ export interface IVerificationCode extends Document {
 const VerificationCodeSchema = new Schema<IVerificationCode>(
   {
     email: { type: String, required: true },
+    name: { type: String },
+    cedula: { type: String },
     code: { type: String, required: true },
     expiresAt: { type: Date, required: true },
     used: { type: Boolean, default: false },
