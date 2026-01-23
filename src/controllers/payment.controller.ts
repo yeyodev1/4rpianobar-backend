@@ -10,7 +10,7 @@ const emailService = new EmailService();
 
 export async function requestPaymentVerification(req: Request, res: Response, next: NextFunction) {
   try {
-    const { email, name } = req.body;
+    const { email, name, cedula } = req.body;
 
     if (!email) {
       res.status(HttpStatusCode.BadRequest).send({
@@ -30,6 +30,8 @@ export async function requestPaymentVerification(req: Request, res: Response, ne
     // Save to DB
     await models.verificationCodes.create({
       email,
+      name,
+      cedula,
       code,
       expiresAt,
       purpose: "payment_verification",
@@ -62,6 +64,7 @@ export async function processPaymentezPayment(req: Request, res: Response, next:
       userId,
       description,
       name,
+      cedula,
       verificationCode,
       vat,
       taxableAmount,
@@ -122,6 +125,7 @@ export async function processPaymentezPayment(req: Request, res: Response, next:
         amount,
         description: description || "Paymentez Payment",
         name: name || "",
+        cedula: cedula || vCode.cedula || "", // Use provided cedula or fallback to verification code's
         currency: "USD",
         gateway: "paymentez",
         gateway_transaction_id: paymentezResponse.transaction.id,
@@ -588,7 +592,7 @@ export async function initPaymentezReference(req: Request, res: Response, next: 
 
 export async function savePaymentezTransaction(req: Request, res: Response, next: NextFunction) {
   try {
-    let { userId, email, transaction, name } = req.body;
+    let { userId, email, transaction, name, cedula } = req.body;
 
     // Validate required fields
     // NOTE: userId is no longer strictly required from frontend; we can resolve it.
@@ -632,6 +636,7 @@ export async function savePaymentezTransaction(req: Request, res: Response, next
       amount: transaction.amount,
       description: transaction.product_description || transaction.description || "Paymentez Checkout Payment",
       name: name || "",
+      cedula: cedula || "",
       currency: "USD",
       gateway: "paymentez",
       gateway_transaction_id: transaction.id,
