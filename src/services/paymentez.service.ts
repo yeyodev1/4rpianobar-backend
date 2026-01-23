@@ -227,6 +227,13 @@ export class PaymentezService {
         taxable_amount: order.taxable_amount,
         tax_percentage: order.tax_percentage
       },
+      conf: {
+        theme: {
+          logo: "https://cdn.paymentez.com/img/nv/nuvei_logo.png",
+          primary_color: "#C800A1",
+          secondary_color: "#C800A1"
+        }
+      },
     };
 
     try {
