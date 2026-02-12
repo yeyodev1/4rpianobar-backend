@@ -146,6 +146,15 @@ export async function processPaymentezPayment(req: Request, res: Response, next:
         "USD"
       ).catch(err => console.error("Error sending confirmation email after success:", err));
 
+      // Notify admin
+      emailService.sendOrderNotificationToAdmin(
+        name || "User",
+        paymentezResponse.transaction.id,
+        paymentezResponse.transaction.authorization_code,
+        amount,
+        "USD"
+      ).catch(err => console.error("Error sending admin notification after success:", err));
+
       res.status(HttpStatusCode.Ok).send({
         message: "Payment processed successfully.",
         transaction: newTransaction,
@@ -493,6 +502,15 @@ export async function verifyPaymentezOTP(req: Request, res: Response, next: Next
         updatedTransaction.currency
       ).catch(err => console.error("Error sending confirmation email after OTP verification:", err));
 
+      // Notify admin
+      emailService.sendOrderNotificationToAdmin(
+        updatedTransaction.name || "User",
+        transactionId,
+        verificationResponse.transaction.authorization_code,
+        updatedTransaction.amount,
+        updatedTransaction.currency
+      ).catch(err => console.error("Error sending admin notification after OTP verification:", err));
+
       res.status(HttpStatusCode.Ok).send({
         message: "OTP verified successfully.",
         transaction: updatedTransaction,
@@ -658,6 +676,15 @@ export async function savePaymentezTransaction(req: Request, res: Response, next
       "USD"
     ).catch(err => console.error("Error sending confirmation email after saving transaction:", err));
 
+    // Notify admin
+    emailService.sendOrderNotificationToAdmin(
+      name || "User",
+      transaction.id,
+      transaction.authorization_code,
+      transaction.amount,
+      "USD"
+    ).catch(err => console.error("Error sending admin notification after saving transaction:", err));
+
     res.status(HttpStatusCode.Ok).send({
       message: "Transaction saved successfully.",
       transaction: newTransaction
@@ -715,6 +742,15 @@ export async function receivePaymentezWebhook(req: Request, res: Response, next:
         existingTransaction.amount,
         existingTransaction.currency
       ).catch(err => console.error("Error sending confirmation email from webhook:", err));
+
+      // Notify admin
+      emailService.sendOrderNotificationToAdmin(
+        existingTransaction.name || "User",
+        transaction.id,
+        transaction.authorization_code,
+        existingTransaction.amount,
+        existingTransaction.currency
+      ).catch(err => console.error("Error sending admin notification from webhook:", err));
     }
 
     res.status(HttpStatusCode.Ok).send({ message: "Webhook processed successfully" });

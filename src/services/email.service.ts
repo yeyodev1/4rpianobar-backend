@@ -110,4 +110,35 @@ export class EmailService {
       throw e;
     }
   }
+
+  async sendOrderNotificationToAdmin(
+    userName: string,
+    transactionId: string,
+    authorizationCode: string,
+    amount: number,
+    currency: string
+  ): Promise<void> {
+    const date = new Date().toLocaleString();
+    const html = generateEmailOfPaymentConfirmation(userName, transactionId, authorizationCode, amount, currency, date);
+    const from = (process.env.RESEND_FROM_EMAIL?.trim() || "no-reply@4rpianobar.com");
+    const adminEmails = ["financiero@4rpianobar.com", "servicio@4rpianobar.com"];
+
+    try {
+      const { error } = await this.resend.emails.send({
+        to: adminEmails,
+        from,
+        subject: `NUEVA COMPRA EXITOSA - ${userName} - ${amount} ${currency}`,
+        html,
+      });
+      if (error) {
+        console.error("Problem sending admin notification email:", error);
+        // We don't necessarily want to throw here to avoid blocking the user response if admin notification fails,
+        // but we should log it. However, following the service pattern:
+        throw new Error(`Admin notification email failed: ${JSON.stringify(error)}`);
+      }
+    } catch (e) {
+      console.error("Admin notification email sending failed", e);
+      throw e;
+    }
+  }
 }
